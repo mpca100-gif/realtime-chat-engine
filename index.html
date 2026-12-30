@@ -1,0 +1,1130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Real-Time Chat Engine Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#e9eff2; --panel:#ffffff; --panel2:#f2f6f8; --panel3:#e6edf1;
+    --ink:#10222e; --muted:#5d7282; --faint:#8ba0ae; --line:#d8e2e8;
+    --accent:#0b9b84; --accent2:#087a68; --accent-soft:#dcf3ee;
+    --amber:#e8a13a; --red:#e05252; --blue:#2f8fe8;
+    --bubble-me:#0b9b84; --bubble-me-ink:#ffffff; --bubble-them:#eef3f6;
+    --shadow:0 18px 45px rgba(16,44,60,.14); --radius:18px;
+    --log-bg:#0e1d27; --log-ink:#c8dde8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#08131b; --panel:#0f1e29; --panel2:#122633; --panel3:#17303f;
+      --ink:#e8f2f7; --muted:#9db4c2; --faint:#6d8797; --line:#1e3747;
+      --accent:#18c3a5; --accent2:#18c3a5; --accent-soft:#0d2f2c;
+      --bubble-me:#0d8a74; --bubble-them:#18303f;
+      --shadow:0 18px 45px rgba(0,0,0,.45);
+      --log-bg:#07121a; --log-ink:#b9d4e2;
+    }
+  }
+  html,body{height:100%}
+  body{
+    margin:0; font-family:"Manrope",system-ui,sans-serif; background:var(--bg); color:var(--ink);
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input{font:inherit}
+  button{cursor:pointer}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  .app{height:calc(100dvh - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:flex;flex-direction:column;max-width:1560px;margin:0 auto;padding:14px;gap:12px}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:10px 16px;box-shadow:var(--shadow);flex-wrap:wrap;
+  }
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .mark{width:42px;height:42px;flex:none;border-radius:12px;background:var(--ink);display:grid;place-items:center}
+  .mark svg{width:24px;height:24px}
+  .brand h1{font-size:17px;margin:0;letter-spacing:-.01em;line-height:1.15}
+  .brand p{margin:2px 0 0;font-size:12px;color:var(--muted);font-weight:600}
+  .stack{display:flex;gap:6px;flex-wrap:wrap;margin-left:6px}
+  .chip{font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+  .chip.hot{background:var(--accent-soft);border-color:transparent;color:var(--accent2)}
+  .top-right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .demo-badge{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#8a5a08;background:#fbeed3;border:1px solid #f0d9a8;padding:6px 10px;border-radius:999px}
+  @media (prefers-color-scheme:dark){.demo-badge{color:#f2c979;background:#33270f;border-color:#5a4517}}
+  .demo-badge.live{color:#0a6b4f;background:#d7f5e6;border-color:#9fe3c4;text-transform:none;letter-spacing:0}
+  @media (prefers-color-scheme:dark){.demo-badge.live{color:#5fe3b3;background:#0d2f26;border-color:#1d5c46}}
+  .demo-badge:not(.live){text-transform:none;letter-spacing:0}
+  .conn{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;background:var(--panel2);border:1px solid var(--line);padding:7px 12px;border-radius:999px}
+  .conn .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+  .conn.off .dot{background:var(--red);box-shadow:0 0 0 4px rgba(224,82,82,.16)}
+  .conn .ping{font-family:"JetBrains Mono",monospace;color:var(--muted);font-size:11.5px}
+
+  /* ---------- layout ---------- */
+  .layout{flex:1;min-height:0;display:grid;grid-template-columns:284px minmax(0,1fr) 322px;gap:12px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  .panel-head{padding:14px 16px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .panel-head h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin:0;font-weight:800}
+  .icon-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);display:grid;place-items:center;font-size:17px;line-height:1}
+  .icon-btn:hover{background:var(--panel3)}
+
+  /* ---------- sidebar ---------- */
+  .side-scroll{overflow-y:auto;padding:0 10px 14px}
+  .room{
+    width:100%;display:flex;gap:10px;align-items:flex-start;text-align:left;background:transparent;border:0;
+    padding:10px;border-radius:14px;color:var(--ink);min-height:56px;
+  }
+  .room:hover{background:var(--panel2)}
+  .room.active{background:var(--accent-soft)}
+  .room .hash{width:38px;height:38px;flex:none;border-radius:11px;background:var(--panel3);display:grid;place-items:center;font-weight:800;color:var(--muted);font-size:16px}
+  .room.active .hash{background:var(--accent);color:#fff}
+  .room .r-main{flex:1;min-width:0}
+  .room .r-name{font-weight:800;font-size:14px;display:flex;gap:6px;align-items:center}
+  .room .r-last{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;font-weight:600}
+  .room .r-meta{text-align:right;flex:none}
+  .room .r-time{font-size:11px;color:var(--faint);font-weight:700}
+  .unread{margin-top:5px;display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;font-weight:800}
+  .side-sec{margin:16px 6px 8px;display:flex;justify-content:space-between;align-items:center}
+  .side-sec h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin:0;font-weight:800}
+  .side-sec span{font-size:11.5px;color:var(--muted);font-weight:700}
+  .person{width:100%;display:flex;align-items:center;gap:10px;background:transparent;border:0;padding:8px 10px;border-radius:12px;color:var(--ink);text-align:left;min-height:52px}
+  .person:hover{background:var(--panel2)}
+  .avatar{position:relative;width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px}
+  .avatar .pres{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;border:2.5px solid var(--panel);background:#b7c5cd}
+  .pres.online{background:#22b573}.pres.away{background:var(--amber)}.pres.busy{background:var(--red)}.pres.offline{background:#a9bcc6}
+  .person .p-main{flex:1;min-width:0}
+  .person .p-name{font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .person .p-sub{font-size:11.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .person .p-status{font-size:11px;font-weight:800;text-transform:capitalize}
+  .st-online{color:#159a63}.st-away{color:#c07f14}.st-busy{color:var(--red)}.st-offline{color:var(--faint)}
+  .me-card{margin:6px 4px 2px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;gap:10px;align-items:center}
+  .new-room{display:none;gap:8px;padding:0 6px 10px}
+  .new-room.open{display:flex}
+  .new-room input{flex:1;min-width:0;height:40px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);color:var(--ink);padding:0 12px;font-weight:600}
+  .btn{border:0;border-radius:11px;padding:0 16px;min-height:40px;font-weight:800;background:var(--accent);color:#fff}
+  .btn:hover{background:var(--accent2)}
+  .btn.ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+  .btn.ghost:hover{background:var(--panel3)}
+
+  /* ---------- chat ---------- */
+  .chat-head{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+  .chat-head .hash{width:42px;height:42px;border-radius:12px;background:var(--accent-soft);color:var(--accent2);display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+  .chat-head h2{margin:0;font-size:16.5px;letter-spacing:-.01em}
+  .chat-head p{margin:2px 0 0;font-size:12.5px;color:var(--muted);font-weight:600}
+  .chat-head .typing-line{color:var(--accent2);font-weight:800}
+  .head-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .members-pill{font-size:12px;font-weight:800;background:var(--panel2);border:1px solid var(--line);padding:8px 12px;border-radius:999px;color:var(--muted);white-space:nowrap}
+  .messages{flex:1;overflow-y:auto;padding:18px 20px 8px;display:flex;flex-direction:column;gap:4px;scroll-behavior:smooth}
+  .day{align-self:center;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);background:var(--panel2);border:1px solid var(--line);padding:5px 12px;border-radius:999px;margin:4px 0 14px}
+  .sys{align-self:center;font-size:12px;color:var(--muted);font-weight:700;background:var(--panel2);padding:6px 14px;border-radius:999px;margin:8px 0;text-align:center}
+  .msg{display:flex;gap:10px;max-width:78%;align-items:flex-end;margin-top:10px;animation:pop .22s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.msg{animation:none}.messages{scroll-behavior:auto}}
+  .msg.me{align-self:flex-end;flex-direction:row-reverse}
+  .msg .avatar{width:34px;height:34px;font-size:12px}
+  .msg .col{min-width:0}
+  .msg .who{font-size:12px;font-weight:800;margin:0 4px 4px;color:var(--muted)}
+  .msg.me .who{text-align:right}
+  .bubble::after{content:"";display:block;clear:both}
+  .bubble{position:relative;padding:10px 14px;border-radius:18px;background:var(--bubble-them);font-size:14.5px;line-height:1.45;font-weight:550;overflow-wrap:anywhere}
+  .msg.me .bubble{background:var(--bubble-me);color:var(--bubble-me-ink);border-bottom-right-radius:6px}
+  .msg:not(.me) .bubble{border-bottom-left-radius:6px}
+  .bubble .meta{display:inline-flex;gap:4px;align-items:center;float:right;margin:8px 0 0 12px;font-size:11px;font-weight:700;opacity:.75}
+  .ticks{font-size:12px;letter-spacing:-3px;padding-right:3px}
+  .ticks.read{color:#bfe6ff;opacity:1}
+  .react-btn{
+    position:absolute;top:-14px;right:8px;width:30px;height:30px;border-radius:999px;border:1px solid var(--line);
+    background:var(--panel);color:var(--muted);font-size:14px;display:none;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.12);z-index:2;
+  }
+  .bubble:hover .react-btn,.bubble:focus-within .react-btn{display:grid}
+  .reactions{display:flex;gap:5px;margin:5px 4px 0;flex-wrap:wrap}
+  .msg.me .reactions{justify-content:flex-end}
+  .reaction{font-size:12px;font-weight:800;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+  .typing-row{display:none;align-items:flex-end;gap:10px;margin-top:12px}
+  .typing-row.on{display:flex}
+  .typing-bubble{background:var(--bubble-them);border-radius:18px;border-bottom-left-radius:6px;padding:13px 16px;display:flex;gap:5px}
+  .typing-bubble i{width:7px;height:7px;border-radius:50%;background:var(--faint);animation:blink 1.1s infinite}
+  .typing-bubble i:nth-child(2){animation-delay:.18s}.typing-bubble i:nth-child(3){animation-delay:.36s}
+  @keyframes blink{0%,70%,100%{opacity:.3;transform:translateY(0)}35%{opacity:1;transform:translateY(-3px)}}
+  @media (prefers-reduced-motion:reduce){.typing-bubble i{animation:none}}
+  .typing-label{font-size:12px;color:var(--muted);font-weight:700;margin-top:5px}
+
+  .quick{display:flex;gap:8px;flex-wrap:wrap;padding:10px 18px 0}
+  .quick button{min-height:36px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:700}
+  .quick button:hover{background:var(--accent-soft);border-color:transparent;color:var(--accent2)}
+  .composer{padding:12px 18px 16px;position:relative}
+  .composer-box{display:flex;gap:8px;align-items:center;background:var(--panel2);border:1.5px solid var(--line);border-radius:16px;padding:6px}
+  .composer-box:focus-within{border-color:var(--accent)}
+  .composer-box input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font-size:15px;font-weight:600;padding:0 8px;height:42px}
+  .composer-box input:focus{outline:none}
+  .emoji-btn{width:42px;height:42px;flex:none;border:0;border-radius:12px;background:transparent;font-size:20px}
+  .emoji-btn:hover{background:var(--panel3)}
+  .send{height:42px;flex:none;border:0;border-radius:12px;background:var(--accent);color:#fff;font-weight:800;padding:0 18px;display:flex;gap:7px;align-items:center}
+  .send:hover{background:var(--accent2)}
+  .send:disabled{opacity:.45;cursor:not-allowed}
+  .composer-hint{font-size:11.5px;color:var(--faint);font-weight:600;margin:8px 4px 0}
+  .emoji-pop{position:absolute;left:18px;bottom:86px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:10px;display:none;gap:4px;z-index:5}
+  .emoji-pop.open{display:flex;flex-wrap:wrap;max-width:280px}
+  .emoji-pop button{width:40px;height:40px;border:0;background:transparent;font-size:21px;border-radius:10px}
+  .emoji-pop button:hover{background:var(--panel2)}
+
+  /* ---------- inspector ---------- */
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 14px 12px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+  .stat b{font-size:19px;display:block;letter-spacing:-.02em}
+  .stat span{font-size:11px;color:var(--muted);font-weight:700}
+  .arch{padding:0 14px 12px}
+  .arch-flow{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .node{font-family:"JetBrains Mono",monospace;font-size:10.5px;font-weight:600;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px 8px;text-align:center}
+  .node.hot{background:var(--accent-soft);color:var(--accent2);border-color:transparent}
+  .arrow{color:var(--faint);font-size:12px}
+  .arch p{font-size:12px;line-height:1.5;color:var(--muted);font-weight:600;margin:10px 2px 0}
+  .log-head{padding:12px 16px 8px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line)}
+  .log-head h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin:0;font-weight:800}
+  .log-head span{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--accent2);font-weight:600}
+  .log{flex:1;overflow-y:auto;background:var(--log-bg);color:var(--log-ink);margin:0 12px;border-radius:14px;padding:12px 14px;font-family:"JetBrains Mono",monospace;font-size:11px;line-height:1.75;min-height:120px}
+  .log .t{color:#5f7f92}
+  .log .ev{color:#3fd6b8;font-weight:600}
+  .log .ev.redis{color:#f0a35e}
+  .log .ev.pres{color:#7db8f0}
+  .log .ev.warn{color:#f08a8a}
+  .insp-actions{display:flex;gap:8px;padding:12px 14px 14px;flex-wrap:wrap}
+  .insp-actions .btn{flex:1;white-space:nowrap;font-size:13px;padding:0 10px}
+
+  .mobile-tabs{display:none}
+  .toast{
+    position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,80px);background:var(--ink);color:var(--bg);font-weight:700;font-size:13.5px;
+    padding:12px 18px;border-radius:999px;box-shadow:var(--shadow);transition:transform .3s ease;z-index:20;max-width:92vw;text-align:center;
+  }
+  .toast.on{transform:translate(-50%,0)}
+  @media (prefers-reduced-motion:reduce){.toast{transition:none}}
+
+  @media (max-width:1180px){
+    .layout{grid-template-columns:264px minmax(0,1fr)}
+    .inspector{display:none}
+    .inspector.show{display:flex;position:fixed;inset:76px 12px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) auto;width:min(360px,92vw);z-index:15}
+  }
+  @media (max-width:820px){
+    .app{padding:8px;gap:8px}
+    .topbar{padding:9px 12px;border-radius:15px}
+    .brand h1{font-size:14.5px}
+    .mark{width:38px;height:38px}
+    .brand p{display:none}
+    .stack{display:none}
+    .demo-badge{font-size:10px;padding:5px 8px;max-width:92vw}
+    .layout{grid-template-columns:minmax(0,1fr)}
+    .sidebar{display:none}
+    .sidebar.show{display:flex}
+    .chat-pane.hide{display:none}
+    .mobile-tabs{display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:5px}
+    .mobile-tabs button{flex:1;min-height:40px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-weight:800;font-size:13.5px;position:relative}
+    .mobile-tabs button.active{background:var(--accent-soft);color:var(--accent2)}
+    .mobile-tabs .tab-unread{position:absolute;top:5px;right:calc(50% - 34px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent);color:#fff;font-size:10.5px;display:grid;place-items:center}
+    .msg{max-width:88%}
+    .messages{padding:14px 14px 6px}
+    .quick{padding:8px 12px 0}
+    .composer{padding:10px 12px 12px}
+    .members-pill{display:none}
+    .inspector.show{inset:auto 8px calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) 8px;width:auto;max-height:78dvh}
+    .toast{bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));border-radius:18px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H9l-5 4.5v-15Z" fill="#18c3a5"/><circle cx="8.2" cy="9.5" r="1.35" fill="#0b1c26"/><circle cx="12" cy="9.5" r="1.35" fill="#0b1c26"/><circle cx="15.8" cy="9.5" r="1.35" fill="#0b1c26"/></svg>
+      </div>
+      <div>
+        <h1>Real-Time Chat &amp; Presence Engine</h1>
+        <p>Rooms · typing indicators · presence · read receipts</p>
+      </div>
+    </div>
+    <div class="stack" aria-label="Tech stack">
+      <span class="chip hot">React</span><span class="chip">Node</span><span class="chip">Express</span>
+      <span class="chip">Socket.io</span><span class="chip">Redis</span>
+    </div>
+    <div class="top-right">
+      <span class="demo-badge" id="backendBadge">Checking backend…</span>
+      <div class="conn" id="connPill"><span class="dot"></span><span id="connText">Connected</span><span class="ping" id="pingText">24 ms</span></div>
+    </div>
+  </header>
+
+  <nav class="mobile-tabs" aria-label="Sections">
+    <button type="button" data-tab="rooms">Rooms<span class="tab-unread" id="tabUnread" hidden>0</span></button>
+    <button type="button" data-tab="chat" class="active">Chat</button>
+    <button type="button" data-tab="events">Events</button>
+  </nav>
+
+  <div class="layout">
+
+    <!-- Sidebar -->
+    <aside class="panel sidebar" id="sidebar" aria-label="Rooms and presence">
+      <div class="panel-head">
+        <h2>Chat rooms</h2>
+        <button class="icon-btn" id="newRoomBtn" type="button" aria-label="Create a new room" title="New room">+</button>
+      </div>
+      <form class="new-room" id="newRoomForm">
+        <input id="newRoomName" type="text" maxlength="28" placeholder="room-name" aria-label="New room name" autocomplete="off">
+        <button class="btn" type="submit">Create</button>
+      </form>
+      <div class="side-scroll">
+        <div id="roomList"></div>
+
+        <div class="side-sec"><h2>Presence</h2><span id="onlineCount"></span></div>
+        <div id="peopleList"></div>
+
+        <div class="me-card">
+          <div class="avatar" style="background:#0b9b84">SS<span class="pres online" id="myPres"></span></div>
+          <div class="p-main" style="flex:1;min-width:0">
+            <div style="font-weight:800;font-size:13.5px">Siddharth (you)</div>
+            <div style="font-size:11.5px;color:var(--muted);font-weight:600" id="myStatus">Online · socket #a41f</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Chat -->
+    <main class="panel chat-pane" id="chatPane" aria-label="Chat">
+      <div class="chat-head">
+        <div class="hash" id="roomHash">#</div>
+        <div style="min-width:0">
+          <h2 id="roomTitle">general</h2>
+          <p id="roomTopic"></p>
+        </div>
+        <div class="head-actions">
+          <span class="members-pill" id="membersPill"></span>
+          <button class="icon-btn" id="eventsBtn" type="button" aria-label="Toggle live event stream" title="Live events" style="font-family:'JetBrains Mono',monospace;font-size:13px">&lt;/&gt;</button>
+        </div>
+      </div>
+
+      <div class="messages" id="messages" aria-live="polite"></div>
+
+      <div class="quick" id="quickPrompts" aria-label="Quick prompts"></div>
+
+      <div class="composer">
+        <div class="emoji-pop" id="emojiPop" aria-label="Emoji picker"></div>
+        <form class="composer-box" id="composerForm">
+          <button class="emoji-btn" id="emojiBtn" type="button" aria-label="Insert emoji">😊</button>
+          <input id="composerInput" type="text" maxlength="500" placeholder="Message #general…" aria-label="Type a message" autocomplete="off">
+          <button class="send" id="sendBtn" type="submit">Send
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 11.5 21 3l-6.5 18-3.2-7.3L3 11.5Z" fill="currentColor"/></svg>
+          </button>
+        </form>
+        <p class="composer-hint" id="composerHint">Enter to send · ticks show sent → delivered → read · replies are simulated locally, no server or API key involved.</p>
+      </div>
+    </main>
+
+    <!-- Inspector -->
+    <aside class="panel inspector" id="inspector" aria-label="Simulated backend inspector">
+      <div class="panel-head"><h2>Engine inspector</h2><span class="chip hot" id="inspectorChip">simulated</span></div>
+      <div class="stats">
+        <div class="stat"><b id="statOnline">–</b><span>users online</span></div>
+        <div class="stat"><b id="statRooms">–</b><span>active rooms</span></div>
+        <div class="stat"><b id="statMsgs">–</b><span>messages this session</span></div>
+        <div class="stat"><b id="statLatency">–</b><span>avg socket latency</span></div>
+      </div>
+      <div class="arch">
+        <div class="arch-flow" aria-label="Architecture">
+          <span class="node hot">React client</span><span class="arrow">→</span>
+          <span class="node">Socket.io</span><span class="arrow">→</span>
+          <span class="node">Express / Node</span><span class="arrow">→</span>
+          <span class="node hot">Redis adapter</span>
+        </div>
+        <p>In production, Socket.io rooms fan messages out per channel, Redis pub/sub syncs events across server instances, and presence keys (<span style="font-family:'JetBrains Mono',monospace">presence:{userId}</span>) expire on disconnect. Here, that whole pipeline is simulated in your browser — watch it fire below.</p>
+      </div>
+      <div class="log-head"><h2>Live event stream</h2><span>socket.io · redis</span></div>
+      <div class="log" id="eventLog" aria-live="off"></div>
+      <div class="insp-actions">
+        <button class="btn ghost" id="simulateBtn" type="button">Simulate incoming</button>
+        <button class="btn ghost" id="connBtn" type="button">Disconnect socket</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var esc = function(s){ return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); };
+  var now = function(){ return new Date(); };
+  var fmtTime = function(d){ return d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}); };
+  var fmtClock = function(d){ return d.toTimeString().slice(0,8); };
+  var minsAgo = function(m){ return new Date(Date.now() - m*60000); };
+  var pick = function(a){ return a[Math.floor(Math.random()*a.length)]; };
+
+  /* ---------------- live backend wiring ---------------- */
+  const API_BASE = "http://localhost:8004";
+  const WS_BASE = API_BASE.replace(/^http/, "ws");
+  var liveBackend = false;   // true only after /health + rooms load succeed
+  var ws = null, wsGen = 0, wsTypingTimer = null;
+
+  /* ---------------- data ---------------- */
+  var users = {
+    me:    {id:"me",    name:"Siddharth",  role:"Full-Stack & AI Engineer", color:"#0b9b84", status:"online"},
+    aarav: {id:"aarav", name:"Aarav Mehta", role:"Backend · Node.js",       color:"#3b7dd8", status:"online"},
+    priya: {id:"priya", name:"Priya Nair",  role:"Frontend · React",        color:"#c2528f", status:"online"},
+    kabir: {id:"kabir", name:"Kabir Shah",  role:"DevOps · Redis / AWS",    color:"#7a5fd0", status:"away"},
+    meera: {id:"meera", name:"Meera Iyer",  role:"Product Manager",         color:"#d07a2d", status:"online"},
+    rohan: {id:"rohan", name:"Rohan Verma", role:"AI Engineer",             color:"#2d9db0", status:"busy"},
+    sana:  {id:"sana",  name:"Sana Khan",   role:"QA Engineer",             color:"#5d9b3a", status:"offline"}
+  };
+  var initials = function(name){ return name.split(" ").map(function(w){return w[0];}).slice(0,2).join("").toUpperCase(); };
+
+  var msgSeq = 0;
+  function M(user, text, mins, opts){
+    opts = opts || {};
+    return {id:++msgSeq, user:user, text:text, at:minsAgo(mins||0),
+      state: opts.state || (user==="me" ? "read" : null),
+      reactions: opts.reactions || []};
+  }
+
+  var rooms = [
+    {id:"general", name:"general", topic:"Team announcements & everyday chat", members:["me","aarav","priya","kabir","meera","rohan","sana"], unread:0,
+     messages:[
+       M("meera","Morning team! The new chat engine build is up on staging — rooms, typing and presence all live.",52,{reactions:[["🎉",3]]}),
+       M("aarav","Socket.io namespaces are split per room now. Joining a room is just socket.join(roomId) on the server.",48),
+       M("priya","The typing indicator feels instant. Debounced at 300ms so we don't spam typing:start events.",41),
+       M("me","Nice. Presence is the tricky part — Redis keys with a TTL so a crashed tab doesn't stay 'online' forever.",36),
+       M("kabir","Exactly. Heartbeat every 20s refreshes the key; miss two beats and the user flips to away.",30,{reactions:[["👍",2]]}),
+       M("meera","Try sending a message below — watch the ticks go sent → delivered → read, and check the live event stream.",24)
+     ]},
+    {id:"engineering", name:"engineering", topic:"Architecture, scaling & code reviews", members:["me","aarav","kabir","rohan"], unread:2,
+     messages:[
+       M("aarav","Load test results: 12k concurrent sockets on one Node instance before event-loop lag showed up.",95),
+       M("kabir","With the Redis adapter we can run 4 instances behind the load balancer — pub/sub fans every message out to all of them.",88),
+       M("rohan","Sticky sessions still needed for the polling fallback, right? WebSocket-only transport avoids that.",80),
+       M("aarav","Yep. We force transports: ['websocket'] and skip sticky sessions entirely.",74,{reactions:[["🔥",2]]})
+     ]},
+    {id:"launch", name:"product-launch", topic:"Launch checklist & release notes", members:["me","priya","meera","sana"], unread:0,
+     messages:[
+       M("priya","Read receipts are in — double tick turns blue when the other side emits message:read.",140),
+       M("meera","Unread badges clear the moment you open a room. Small detail, big polish.",132),
+       M("sana","Tested on a flaky network: messages queue while offline and flush in order on reconnect.",120,{reactions:[["✅",4]]})
+     ]},
+    {id:"random", name:"random", topic:"Off-topic, memes & chai breaks", members:["me","aarav","priya","rohan","sana"], unread:1,
+     messages:[
+       M("rohan","Whoever named the Redis channel 'chat:events' instead of something cursed — thank you.",200),
+       M("priya","Chai at 4? The presence list says half the team is 'away' anyway 😄",185)
+     ]}
+  ];
+
+  var replyBank = [
+    {keys:["redis","presence","online","ttl","heartbeat"], replies:[
+      "Presence lives in Redis as presence:{userId} with a 45s TTL — the client heartbeat keeps refreshing it, so a dead tab disappears on its own.",
+      "Redis pub/sub is the glue: one instance publishes to chat:events, every other instance receives it and emits to its local sockets."]},
+    {keys:["socket","websocket","realtime","real-time","latency"], replies:[
+      "Socket.io gives us rooms, acknowledgements and auto-reconnect out of the box — that's why delivery ticks can flip to 'delivered' on the ack.",
+      "Median round-trip on staging is ~24ms. The typing events are fire-and-forget, messages wait for an ack."]},
+    {keys:["scale","scaling","load","concurrent","server"], replies:[
+      "Scaling path: stateless Node instances + Redis adapter + shared presence store. Add instances, no code changes.",
+      "We load-tested 12k sockets per instance. Beyond that it's horizontal scaling, not bigger boxes."]},
+    {keys:["deploy","release","launch","ship","staging"], replies:[
+      "Staging deploy is green. If this room stays quiet for an hour, we promote to production. 🚀",
+      "Release notes are drafted — rooms, typing, presence and read receipts are the headline features."]},
+    {keys:["read","tick","receipt","delivered","seen"], replies:[
+      "Ticks: single = server stored it, double grey = delivered to a device, double blue = message:read came back. Exactly like you just saw."]},
+    {keys:["typing"], replies:[
+      "Typing indicators are debounced — one typing:start, then typing:stop after 2s of silence or on send. No event spam."]},
+    {keys:["hello","hi","hey","namaste"], replies:[
+      "Hey Siddharth! 👋 Ask me about Redis presence, scaling, or just watch the event stream react.",
+      "Hello! Try the Disconnect button in the inspector — queued messages flush on reconnect."]},
+    {keys:["react","frontend","ui"], replies:[
+      "The React client keeps one socket singleton and subscribes per room — no reconnect storms when switching channels."]},
+    {keys:["node","express","backend","api"], replies:[
+      "Express handles auth + REST history; Socket.io owns the live layer. Same process, clean split."]}
+  ];
+  var fallbackReplies = [
+    "Got it — logged to the room history. Anything else on the engine you want to poke at?",
+    "Noted! Watch the live event stream, that message just round-tripped through the simulated pipeline.",
+    "Makes sense. Try asking about Redis presence or how this scales past one server.",
+    "👍 Received and read — that's the blue double tick doing its job.",
+    "Interesting. The room fan-out handled that in a few milliseconds, check the latency stat."
+  ];
+  var ambientPool = [
+    {room:"engineering", user:"kabir", text:"Redis memory is flat at 180MB even with 12k presence keys. TTLs doing their job."},
+    {room:"random", user:"rohan", text:"Fun fact: our busiest room today is #random. As tradition demands."},
+    {room:"launch", user:"meera", text:"Reminder: launch checklist review at 5 PM. Bring your blockers."},
+    {room:"engineering", user:"aarav", text:"Pushed the ack-timeout fix — messages now retry once before showing a single tick."},
+    {room:"general", user:"priya", text:"New build is live on staging, hard-refresh if the typing dots look frozen."},
+    {room:"random", user:"sana", text:"QA sign-off done for read receipts on slow 3G. Ticks behave. ✅"},
+    {room:"launch", user:"priya", text:"Release notes draft is in the doc — headline is the presence engine."},
+    {room:"general", user:"meera", text:"Standup moved to 10:30 tomorrow, same room."}
+  ];
+
+  /* ---------------- state ---------------- */
+  var activeRoomId = "general";
+  var connected = true;
+  var sendQueue = [];
+  var totalMessages = rooms.reduce(function(n,r){return n+r.messages.length;},0);
+  var latencySamples = [22,26,24,29,21];
+  var replierCursor = 0;
+  var typingTimer = null, replyTimer = null;
+
+  var roomById = function(id){ return rooms.filter(function(r){return r.id===id;})[0]; };
+  var activeRoom = function(){ return roomById(activeRoomId); };
+
+  /* ---------------- event log ---------------- */
+  function logEvent(kind, text){
+    var log = $("eventLog");
+    var line = document.createElement("div");
+    line.innerHTML = '<span class="t">'+fmtClock(now())+'</span> <span class="ev '+kind+'">'+esc(text)+'</span>';
+    log.appendChild(line);
+    while (log.children.length > 60) log.removeChild(log.firstChild);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  /* ---------------- toast ---------------- */
+  var toastTimer = null;
+  function toast(text){
+    var t = $("toast"); t.textContent = text; t.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove("on"); }, 3200);
+  }
+
+  /* ---------------- rendering ---------------- */
+  function avatarHTML(user, withPres){
+    var u = users[user];
+    return '<div class="avatar" style="background:'+u.color+'" aria-hidden="true">'+initials(u.name)+
+      (withPres ? '<span class="pres '+u.status+'"></span>' : '')+'</div>';
+  }
+  function ticksHTML(state){
+    if (!state) return "";
+    if (state === "queued") return '<span class="ticks" title="Queued — will send on reconnect">◷</span>';
+    if (state === "sent") return '<span class="ticks" title="Sent">✓</span>';
+    if (state === "delivered") return '<span class="ticks" title="Delivered">✓✓</span>';
+    return '<span class="ticks read" title="Read">✓✓</span>';
+  }
+
+  function renderRooms(){
+    var html = rooms.map(function(r){
+      var last = r.messages[r.messages.length-1];
+      var lastText = last ? (last.user==="me" ? "You: " : users[last.user].name.split(" ")[0]+": ") + last.text : "No messages yet";
+      var isDM = r.id.indexOf("dm-") === 0;
+      return '<button type="button" class="room'+(r.id===activeRoomId?" active":"")+'" data-room="'+r.id+'" aria-label="Open '+(isDM?"direct message with ":"room ")+esc(r.name)+(r.unread?', '+r.unread+' unread':'')+'">'+
+        '<span class="hash">'+(isDM ? initials(r.name) : "#")+'</span>'+
+        '<span class="r-main"><span class="r-name">'+esc(r.name)+'</span>'+
+        '<span class="r-last" style="display:block">'+esc(lastText)+'</span></span>'+
+        '<span class="r-meta"><span class="r-time">'+(last?fmtTime(last.at):"")+'</span>'+
+        (r.unread ? '<br><span class="unread">'+r.unread+'</span>' : '')+'</span></button>';
+    }).join("");
+    $("roomList").innerHTML = html;
+    Array.prototype.forEach.call($("roomList").querySelectorAll("[data-room]"), function(btn){
+      btn.addEventListener("click", function(){ openRoom(btn.getAttribute("data-room")); });
+    });
+    var totalUnread = rooms.reduce(function(n,r){return n+r.unread;},0);
+    var tab = $("tabUnread");
+    tab.hidden = totalUnread === 0;
+    tab.textContent = totalUnread;
+    $("statRooms").textContent = rooms.length;
+  }
+
+  function renderPeople(){
+    var order = {online:0,busy:1,away:2,offline:3};
+    var list = Object.keys(users).filter(function(id){return id!=="me";})
+      .sort(function(a,b){ return order[users[a].status]-order[users[b].status]; });
+    $("peopleList").innerHTML = list.map(function(id){
+      var u = users[id];
+      return '<button type="button" class="person" data-person="'+id+'" aria-label="Message '+esc(u.name)+', '+u.status+'">'+
+        avatarHTML(id,true)+
+        '<span class="p-main"><span class="p-name" style="display:block">'+esc(u.name)+'</span>'+
+        '<span class="p-sub" style="display:block">'+esc(u.role)+'</span></span>'+
+        '<span class="p-status st-'+u.status+'">'+u.status+'</span></button>';
+    }).join("");
+    Array.prototype.forEach.call($("peopleList").querySelectorAll("[data-person]"), function(btn){
+      btn.addEventListener("click", function(){ openDM(btn.getAttribute("data-person")); });
+    });
+    var online = Object.keys(users).filter(function(id){return users[id].status==="online";}).length;
+    var busy = Object.keys(users).filter(function(id){return users[id].status==="busy";}).length;
+    $("onlineCount").textContent = online + " online" + (busy ? " · " + busy + " busy" : "");
+    $("statOnline").textContent = online;
+  }
+
+  function renderStats(){
+    $("statMsgs").textContent = totalMessages;
+    var avg = Math.round(latencySamples.reduce(function(a,b){return a+b;},0)/latencySamples.length);
+    $("statLatency").textContent = avg + " ms";
+  }
+
+  function messageHTML(m){
+    var mine = m.user === "me";
+    var reactions = m.reactions.length ?
+      '<div class="reactions">'+m.reactions.map(function(r){return '<span class="reaction">'+r[0]+" "+r[1]+"</span>";}).join("")+"</div>" : "";
+    return '<div class="msg'+(mine?" me":"")+'" data-msg="'+m.id+'">'+
+      (mine ? "" : avatarHTML(m.user,false))+
+      '<div class="col"><p class="who">'+(mine?"You":esc(users[m.user].name))+'</p>'+
+      '<div class="bubble">'+esc(m.text)+
+      '<span class="meta">'+fmtTime(m.at)+(mine?ticksHTML(m.state):"")+'</span>'+
+      '<button type="button" class="react-btn" data-react="'+m.id+'" aria-label="React with thumbs up">👍</button>'+
+      '</div>'+reactions+'</div></div>';
+  }
+
+  function renderMessages(scroll){
+    var r = activeRoom();
+    var html = '<div class="day">Today</div>';
+    if (r.id.indexOf("dm-") === 0) {
+      html += '<div class="sys">Direct message · presence and read receipts work here too</div>';
+    }
+    html += r.messages.map(messageHTML).join("");
+    html += '<div class="typing-row" id="typingRow"></div>';
+    $("messages").innerHTML = html;
+    Array.prototype.forEach.call($("messages").querySelectorAll("[data-react]"), function(btn){
+      btn.addEventListener("click", function(){ reactTo(btn.getAttribute("data-react")); });
+    });
+    if (scroll !== false) $("messages").scrollTop = $("messages").scrollHeight;
+  }
+
+  function renderHead(){
+    var r = activeRoom();
+    var isDM = r.id.indexOf("dm-") === 0;
+    $("roomHash").textContent = isDM ? initials(r.name) : "#";
+    $("roomTitle").textContent = isDM ? r.name : "#" + r.name;
+    $("roomTopic").textContent = r.topic;
+    $("roomTopic").className = "";
+    var onlineHere = r.members.filter(function(id){return users[id].status==="online";}).length;
+    $("membersPill").textContent = r.members.length + " members · " + onlineHere + " online";
+    $("composerInput").placeholder = "Message " + (isDM ? r.name : "#" + r.name) + "…";
+  }
+
+  function renderAll(){
+    renderRooms(); renderPeople(); renderHead(); renderMessages(); renderStats();
+  }
+
+  /* ---------------- room actions ---------------- */
+  function openRoom(id){
+    if (!roomById(id)) return;
+    activeRoomId = id;
+    var r = activeRoom();
+    if (r.unread > 0) {
+      logEvent("pres", "message:read  room="+id+"  cleared="+r.unread);
+      r.unread = 0;
+    }
+    logEvent("", "room:join  socket=a41f  room="+id);
+    hideTyping();
+    renderAll();
+    if (liveBackend && r.backendId) { connectWS(r); loadRoomMessages(r); }
+    else if (liveBackend) { closeWS(); }
+    showPane("chat");
+    $("composerInput").focus({preventScroll:true});
+  }
+
+  function openDM(userId){
+    var id = "dm-" + userId;
+    if (!roomById(id)) {
+      var u = users[userId];
+      rooms.push({id:id, name:u.name, topic:u.role + " · " + u.status, members:["me",userId], unread:0,
+        messages:[M(userId, "Hey Siddharth! This is a direct thread — same engine, room of two. Ask me anything about how it works.", 8)]});
+      logEvent("", "room:create  dm="+userId+"  members=2");
+    }
+    openRoom(id);
+  }
+
+  function reactTo(msgId){
+    var r = activeRoom();
+    var m = r.messages.filter(function(x){return String(x.id)===String(msgId);})[0];
+    if (!m) return;
+    var found = m.reactions.filter(function(x){return x[0]==="👍";})[0];
+    if (found) found[1]++; else m.reactions.push(["👍",1]);
+    logEvent("", "message:react  room="+r.id+"  emoji=👍");
+    renderMessages(false);
+  }
+
+  /* ---------------- typing + replies ---------------- */
+  function showTyping(userId){
+    var row = $("typingRow");
+    if (!row) return;
+    row.innerHTML = avatarHTML(userId,false)+
+      '<div><div class="typing-bubble" aria-label="'+esc(users[userId].name)+' is typing"><i></i><i></i><i></i></div>'+
+      '<div class="typing-label">'+esc(users[userId].name.split(" ")[0])+' is typing…</div></div>';
+    row.classList.add("on");
+    var topic = $("roomTopic");
+    topic.textContent = users[userId].name.split(" ")[0] + " is typing…";
+    topic.className = "typing-line";
+    $("messages").scrollTop = $("messages").scrollHeight;
+  }
+  function hideTyping(){
+    var row = $("typingRow");
+    if (row) { row.classList.remove("on"); row.innerHTML = ""; }
+    renderHead();
+  }
+
+  function pickReplier(room){
+    var candidates = room.members.filter(function(id){
+      return id !== "me" && (users[id].status === "online" || users[id].status === "busy");
+    });
+    if (!candidates.length) candidates = room.members.filter(function(id){return id!=="me";});
+    if (!candidates.length) return null;
+    replierCursor++;
+    return candidates[replierCursor % candidates.length];
+  }
+
+  function replyFor(text){
+    var lower = " " + text.toLowerCase() + " ";
+    for (var i=0;i<replyBank.length;i++){
+      for (var j=0;j<replyBank[i].keys.length;j++){
+        if (lower.indexOf(replyBank[i].keys[j]) !== -1) return pick(replyBank[i].replies);
+      }
+    }
+    return pick(fallbackReplies);
+  }
+
+  function markMyMessages(room, state){
+    var order = {queued:0,sent:1,delivered:2,read:3};
+    room.messages.forEach(function(m){
+      if (m.user === "me" && order[m.state] < order[state]) m.state = state;
+    });
+  }
+
+  function scheduleReply(room, userText){
+    var replier = pickReplier(room);
+    if (!replier) return;
+    clearTimeout(typingTimer); clearTimeout(replyTimer);
+    typingTimer = setTimeout(function(){
+      if (!connected) return;
+      logEvent("", "typing:start  user="+replier+"  room="+room.id);
+      markMyMessages(room, "read");
+      logEvent("pres", "message:read  by="+replier+"  room="+room.id);
+      if (room.id === activeRoomId) { renderMessages(false); showTyping(replier); }
+      renderRooms();
+      var replyText = replyFor(userText);
+      var thinkMs = Math.min(3400, 1100 + replyText.length * 14);
+      replyTimer = setTimeout(function(){
+        logEvent("", "typing:stop   user="+replier+"  room="+room.id);
+        var m = M(replier, replyText, 0);
+        room.messages.push(m); totalMessages++;
+        logEvent("redis", "PUBLISH chat:events  room="+room.id+"  msg=#"+m.id);
+        logEvent("", "message:new   room="+room.id+"  from="+replier);
+        if (room.id === activeRoomId) { hideTyping(); renderMessages(); }
+        else { room.unread++; }
+        renderRooms(); renderStats();
+      }, thinkMs);
+    }, 900 + Math.random()*700);
+  }
+
+  /* ---------------- sending ---------------- */
+  function deliverMessage(room, msg){
+    var latency = 16 + Math.round(Math.random()*26);
+    latencySamples.push(latency);
+    if (latencySamples.length > 12) latencySamples.shift();
+    logEvent("", "message:send  room="+room.id+"  msg=#"+msg.id+"  ack="+latency+"ms");
+    logEvent("redis", "PUBLISH chat:events  room="+room.id+"  msg=#"+msg.id);
+    setTimeout(function(){
+      if (msg.state === "sent") msg.state = "delivered";
+      logEvent("", "message:delivered  msg=#"+msg.id);
+      if (room.id === activeRoomId) renderMessages(false);
+    }, 550);
+    scheduleReply(room, msg.text);
+    renderStats();
+  }
+
+  function sendMessage(text){
+    text = text.trim();
+    if (!text) return;
+    var room = activeRoom();
+    if (liveBackend && room.backendId && connected) { postLiveMessage(room, text); return; }
+    var msg = M("me", text, 0, {state: connected ? "sent" : "queued"});
+    room.messages.push(msg); totalMessages++;
+    renderMessages(); renderRooms(); renderStats();
+    if (connected) {
+      deliverMessage(room, msg);
+    } else {
+      sendQueue.push({room:room, msg:msg});
+      logEvent("warn", "offline: message queued  msg=#"+msg.id+"  queue="+sendQueue.length);
+      toast("You're offline — message queued, it will send on reconnect.");
+    }
+  }
+
+  /* ---------------- connection simulation ---------------- */
+  function setConnected(on){
+    connected = on;
+    var pill = $("connPill");
+    pill.classList.toggle("off", !on);
+    $("connText").textContent = on ? "Connected" : "Disconnected";
+    $("pingText").textContent = on ? (18 + Math.round(Math.random()*18)) + " ms" : "—";
+    $("connBtn").textContent = on ? "Disconnect socket" : "Reconnect socket";
+    $("myPres").className = "pres " + (on ? "online" : "offline");
+    $("myStatus").textContent = on ? "Online · socket #a41f" : "Offline · socket dropped";
+    if (!on) {
+      if (liveBackend) closeWS();
+      logEvent("warn", "disconnect  socket=a41f  reason=simulated");
+      logEvent("redis", "DEL presence:siddharth  (TTL would expire it anyway)");
+      hideTyping();
+      toast("Socket disconnected. Send a message — it queues until you reconnect.");
+    } else {
+      if (liveBackend && activeRoom().backendId) connectWS(activeRoom());
+      logEvent("", "connect  socket=a41f  transport=websocket");
+      logEvent("redis", "SET presence:siddharth online EX 45");
+      logEvent("pres", "presence:update  user=siddharth  status=online");
+      toast("Reconnected — presence restored in Redis.");
+      var queued = sendQueue.splice(0, sendQueue.length);
+      queued.forEach(function(item, i){
+        setTimeout(function(){
+          item.msg.state = "sent";
+          logEvent("", "queue:flush  msg=#"+item.msg.id);
+          if (item.room.id === activeRoomId) renderMessages(false);
+          if (liveBackend && item.room.backendId) {
+            item.room.messages = item.room.messages.filter(function(x){return x!==item.msg;});
+            postLiveMessage(item.room, item.msg.text);
+          } else deliverMessage(item.room, item.msg);
+        }, 450 * (i + 1));
+      });
+    }
+    renderPeople();
+  }
+
+  /* ---------------- ambient simulation ---------------- */
+  var ambientIdx = 0;
+  function ambientMessage(force){
+    if (liveBackend) return;
+    var item = ambientPool[ambientIdx % ambientPool.length];
+    ambientIdx++;
+    var room = roomById(item.room);
+    if (!room || users[item.user].status === "offline") return;
+    if (room.id === activeRoomId && !force) {
+      // deliver into the open room with a typing beat
+      logEvent("", "typing:start  user="+item.user+"  room="+room.id);
+      showTyping(item.user);
+      setTimeout(function(){
+        hideTyping();
+        room.messages.push(M(item.user, item.text, 0)); totalMessages++;
+        logEvent("", "message:new   room="+room.id+"  from="+item.user);
+        renderMessages(); renderRooms(); renderStats();
+      }, 1800);
+      return;
+    }
+    room.messages.push(M(item.user, item.text, 0)); totalMessages++;
+    if (room.id !== activeRoomId) room.unread++;
+    logEvent("redis", "PUBLISH chat:events  room="+room.id);
+    logEvent("", "message:new   room="+room.id+"  from="+item.user);
+    renderRooms(); renderStats();
+    if (room.id !== activeRoomId) toast("New message in #" + room.name + " from " + users[item.user].name.split(" ")[0]);
+  }
+
+  var presenceFlips = [
+    ["kabir","online"],["sana","online"],["rohan","online"],["kabir","away"],
+    ["meera","away"],["meera","online"],["sana","away"],["rohan","busy"]
+  ];
+  var flipIdx = 0;
+  function presenceFlip(){
+    var flip = presenceFlips[flipIdx % presenceFlips.length];
+    flipIdx++;
+    var u = users[flip[0]];
+    if (u.status === flip[1]) return;
+    u.status = flip[1];
+    logEvent("redis", "SET presence:"+flip[0]+" "+flip[1]+" EX 45");
+    logEvent("pres", "presence:update  user="+flip[0]+"  status="+flip[1]);
+    renderPeople(); renderHead();
+  }
+
+  /* ---------------- mobile panes ---------------- */
+  function showPane(which){
+    var mobile = window.innerWidth <= 820;
+    $("sidebar").classList.toggle("show", mobile && which === "rooms");
+    $("chatPane").classList.toggle("hide", mobile && which === "rooms");
+    $("inspector").classList.toggle("show", which === "events");
+    Array.prototype.forEach.call(document.querySelectorAll(".mobile-tabs button"), function(b){
+      b.classList.toggle("active", b.getAttribute("data-tab") === which);
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".mobile-tabs button"), function(b){
+    b.addEventListener("click", function(){ showPane(b.getAttribute("data-tab")); });
+  });
+  $("eventsBtn").addEventListener("click", function(){
+    var open = $("inspector").classList.contains("show");
+    showPane(open ? "chat" : "events");
+  });
+
+  /* ---------------- wiring ---------------- */
+  $("composerForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var input = $("composerInput");
+    sendMessage(input.value);
+    input.value = "";
+    input.focus();
+  });
+
+  var quicks = ["How does Redis presence work?", "How does this scale?", "Deploy status?", "Explain the read ticks"];
+  $("quickPrompts").innerHTML = quicks.map(function(q){
+    return '<button type="button" data-quick="'+esc(q)+'">'+esc(q)+"</button>";
+  }).join("");
+  Array.prototype.forEach.call($("quickPrompts").querySelectorAll("[data-quick]"), function(b){
+    b.addEventListener("click", function(){ sendMessage(b.getAttribute("data-quick")); });
+  });
+
+  var emojis = ["😀","😄","👍","🎉","🔥","✅","🚀","👀","🙏","💡","❤️","😅"];
+  $("emojiPop").innerHTML = emojis.map(function(e){
+    return '<button type="button" data-emoji="'+e+'" aria-label="Insert '+e+'">'+e+"</button>";
+  }).join("");
+  $("emojiBtn").addEventListener("click", function(){ $("emojiPop").classList.toggle("open"); });
+  Array.prototype.forEach.call($("emojiPop").querySelectorAll("[data-emoji]"), function(b){
+    b.addEventListener("click", function(){
+      var input = $("composerInput");
+      input.value += b.getAttribute("data-emoji");
+      $("emojiPop").classList.remove("open");
+      input.focus();
+    });
+  });
+  document.addEventListener("click", function(e){
+    if (!$("emojiPop").contains(e.target) && e.target !== $("emojiBtn")) $("emojiPop").classList.remove("open");
+  });
+
+  // typing indicator for *you* — debounced like a real client
+  var myTypingSent = false, myTypingTimer = null;
+  $("composerInput").addEventListener("input", function(){
+    if (!connected) return;
+    if (!myTypingSent) {
+      myTypingSent = true;
+      logEvent("", "typing:start  user=siddharth  room="+activeRoomId);
+      if (liveBackend && ws && ws.readyState === WebSocket.OPEN)
+        ws.send(JSON.stringify({type:"typing", sender:users.me.name}));
+    }
+    clearTimeout(myTypingTimer);
+    myTypingTimer = setTimeout(function(){
+      myTypingSent = false;
+      logEvent("", "typing:stop   user=siddharth  room="+activeRoomId);
+    }, 2000);
+  });
+
+  $("newRoomBtn").addEventListener("click", function(){
+    $("newRoomForm").classList.toggle("open");
+    $("newRoomName").focus();
+  });
+  $("newRoomForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var name = $("newRoomName").value.trim().toLowerCase().replace(/[^a-z0-9-]+/g,"-").replace(/^-+|-+$/g,"");
+    if (!name) return;
+    if (liveBackend) {
+      var existing = rooms.filter(function(r){return r.name===name;})[0];
+      if (existing) { openRoom(existing.id); return; }
+      fetch(API_BASE + "/api/rooms", {method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name:name})})
+        .then(function(res){ if (!res.ok) throw new Error("HTTP "+res.status); return res.json(); })
+        .then(function(created){
+          var room = liveRoom(created); rooms.push(room);
+          logEvent("", "POST /api/rooms  room="+name+"  id="+created.id);
+          $("newRoomName").value = ""; $("newRoomForm").classList.remove("open");
+          openRoom(room.id); toast("Room #"+name+" created on live backend.");
+        })
+        .catch(function(err){ toast("Room create failed: "+err.message); });
+      return;
+    }
+    if (roomById(name)) { openRoom(name); return; }
+    rooms.push({id:name, name:name, topic:"Created just now · invite the team", members:["me","aarav","priya","meera"], unread:0,
+      messages:[M("meera","Welcome to #"+name+"! New room, same engine — presence and typing included.",0)]});
+    logEvent("", "room:create  room="+name+"  by=siddharth");
+    $("newRoomName").value = "";
+    $("newRoomForm").classList.remove("open");
+    openRoom(name);
+    toast("Room #"+name+" created.");
+  });
+
+  $("connBtn").addEventListener("click", function(){ setConnected(!connected); });
+  $("simulateBtn").addEventListener("click", function(){
+    if (liveBackend) { toast("Live backend mode — open this page in a second tab and send a message there to see it arrive over WebSocket."); return; }
+    if (!connected) { toast("Socket is disconnected — reconnect to receive messages."); return; }
+    ambientMessage(true);
+  });
+
+  // latency ticker
+  setInterval(function(){
+    if (!connected) return;
+    $("pingText").textContent = (16 + Math.round(Math.random()*22)) + " ms";
+  }, 4000);
+
+
+  /* ---------------- live backend (FastAPI :8004) ---------------- */
+  function setBadge(live){
+    var badge = $("backendBadge");
+    badge.textContent = live ? "● LIVE BACKEND"
+      : "SIMULATED — backend start karo: cd backend && uvicorn main:app --port 8004";
+    badge.classList.toggle("live", live);
+    $("inspectorChip").textContent = live ? "live · FastAPI" : "simulated";
+    $("composerHint").textContent = live
+      ? "Enter to send · messages save to SQLite via POST /api/rooms/{id}/messages and arrive live over WebSocket."
+      : "Enter to send · ticks show sent → delivered → read · replies are simulated locally, no server or API key involved.";
+  }
+
+  var senderColors = ["#3b7dd8","#c2528f","#7a5fd0","#d07a2d","#2d9db0","#5d9b3a"];
+  function userIdForSender(sender){
+    if (sender === users.me.name) return "me";
+    var id = "live-" + sender.toLowerCase().replace(/[^a-z0-9]+/g,"-");
+    if (!users[id]) {
+      var hash = 0;
+      for (var i=0;i<sender.length;i++) hash = (hash*31 + sender.charCodeAt(i)) >>> 0;
+      users[id] = {id:id, name:sender, role:"Live backend user",
+        color:senderColors[hash % senderColors.length], status:"online"};
+    }
+    return id;
+  }
+
+  function liveMsg(m){  // backend {id,room_id,sender,text,created_at} -> UI message
+    return {id:"live-"+m.id, liveId:m.id, user:userIdForSender(m.sender), text:m.text,
+      at:new Date(m.created_at), state:(m.sender===users.me.name ? "read" : null), reactions:[]};
+  }
+
+  function liveRoom(r){  // backend {id,name,created_at,message_count} -> UI room
+    return {id:String(r.id), backendId:r.id, name:r.name,
+      topic:"Live backend room · " + (r.message_count||0) + " saved messages",
+      members:Object.keys(users), unread:0, messages:[]};
+  }
+
+  function addLiveMessage(room, m){  // dedupe: POST response + WS broadcast carry same id
+    if (room.messages.some(function(x){return x.liveId===m.id;})) return false;
+    room.messages.push(liveMsg(m)); totalMessages++;
+    if (room.id === activeRoomId) renderMessages();
+    else room.unread++;
+    renderRooms(); renderStats();
+    return true;
+  }
+
+  function loadRoomMessages(room){
+    return fetch(API_BASE + "/api/rooms/" + room.backendId + "/messages")
+      .then(function(res){ if (!res.ok) throw new Error("HTTP "+res.status); return res.json(); })
+      .then(function(list){
+        var known = {};
+        list.forEach(function(m){ known[m.id] = true; });
+        // keep any WS message that landed while this fetch was in flight
+        var extra = room.messages.filter(function(x){return x.liveId && !known[x.liveId];});
+        room.messages = list.map(liveMsg).concat(extra);
+        room.topic = "Live backend room · " + room.messages.length + " saved messages";
+        if (room.id === activeRoomId) { renderHead(); renderMessages(); }
+        renderRooms();
+      });
+  }
+
+  function postLiveMessage(room, text){
+    fetch(API_BASE + "/api/rooms/" + room.backendId + "/messages", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({sender:users.me.name, text:text})})
+      .then(function(res){ if (!res.ok) throw new Error("HTTP "+res.status); return res.json(); })
+      .then(function(saved){
+        logEvent("", "POST /api/rooms/"+room.backendId+"/messages  msg=#"+saved.id);
+        addLiveMessage(room, saved);  // no-op if WS echo arrived first
+      })
+      .catch(function(err){
+        logEvent("warn", "POST message failed: "+err.message);
+        room.messages.push(M("me", text, 0, {state:"queued"})); totalMessages++;
+        renderMessages(); renderRooms(); renderStats();
+        toast("Backend tak message nahi gaya — local queued dikh raha hai. Backend chal raha hai?");
+      });
+  }
+
+  function closeWS(){
+    wsGen++;  // invalidate pending reconnects
+    if (ws) { try { ws.close(); } catch(e){} ws = null; }
+  }
+
+  function connectWS(room){
+    closeWS();
+    var gen = wsGen;
+    var socket = new WebSocket(WS_BASE + "/ws/" + room.backendId);
+    ws = socket;
+    socket.onopen = function(){
+      logEvent("", "WS open  /ws/"+room.backendId+"  room="+room.name);
+      socket.send(JSON.stringify({type:"join", sender:users.me.name}));
+    };
+    socket.onmessage = function(ev){
+      var data;
+      try { data = JSON.parse(ev.data); } catch(e){ return; }
+      if (data.type === "history") {
+        (data.messages||[]).forEach(function(m){ addLiveMessage(room, m); });
+        logEvent("", "WS history  room="+room.name+"  count="+(data.messages||[]).length);
+      } else if (data.type === "message") {
+        if (addLiveMessage(room, data))
+          logEvent("", "WS message  room="+room.name+"  from="+data.sender+"  msg=#"+data.id);
+        if (room.id === activeRoomId) hideTyping();
+      } else if (data.type === "typing" && data.sender !== users.me.name) {
+        logEvent("", "WS typing  room="+room.name+"  from="+data.sender);
+        if (room.id === activeRoomId) {
+          showTyping(userIdForSender(data.sender));
+          clearTimeout(wsTypingTimer);
+          wsTypingTimer = setTimeout(hideTyping, 2500);
+        }
+      } else if (data.type === "join" && data.sender !== users.me.name) {
+        logEvent("pres", "WS join  room="+room.name+"  user="+data.sender);
+        toast(data.sender + " joined #" + room.name);
+      }
+    };
+    socket.onclose = function(){
+      if (gen !== wsGen) return;  // room switch / intentional close
+      logEvent("warn", "WS closed  room="+room.name+" — 3s me reconnect try");
+      setTimeout(function(){
+        if (gen === wsGen && liveBackend && connected && activeRoom().backendId === room.backendId)
+          connectWS(room);
+      }, 3000);
+    };
+    socket.onerror = function(){ logEvent("warn", "WS error  room="+room.name); };
+  }
+
+  function initBackend(){
+    var ctrl = ("AbortController" in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 2500) : null;
+    fetch(API_BASE + "/health", ctrl ? {signal:ctrl.signal} : {})
+      .then(function(res){ if (!res.ok) throw new Error("HTTP "+res.status); return res.json(); })
+      .then(function(health){
+        if (timer) clearTimeout(timer);
+        logEvent("", "GET /health  status="+health.status+"  service="+health.service);
+        return fetch(API_BASE + "/api/rooms");
+      })
+      .then(function(res){ if (!res.ok) throw new Error("HTTP "+res.status); return res.json(); })
+      .then(function(list){
+        if (list.length) return list;
+        // empty DB: create the default rooms, then use the created list
+        var defaults = ["general","engineering","product-launch","random"];
+        return Promise.all(defaults.map(function(name){
+          return fetch(API_BASE + "/api/rooms", {method:"POST",
+            headers:{"Content-Type":"application/json"}, body:JSON.stringify({name:name})})
+            .then(function(res){ return res.json(); });
+        }));
+      })
+      .then(function(list){
+        liveBackend = true;
+        rooms = list.map(liveRoom);
+        activeRoomId = rooms[0].id;
+        totalMessages = 0;
+        return Promise.all(rooms.map(loadRoomMessages)).then(function(){
+          totalMessages = rooms.reduce(function(n,r){return n+r.messages.length;},0);
+        });
+      })
+      .then(function(){
+        setBadge(true);
+        renderAll();
+        connectWS(activeRoom());
+        logEvent("", "LIVE BACKEND  rooms="+rooms.length+"  messages="+totalMessages);
+        toast("Live backend connected — rooms aur history SQLite se aa rahe hain.");
+      })
+      .catch(function(err){
+        liveBackend = false;
+        setBadge(false);
+        logEvent("warn", "backend unreachable ("+err.message+") — simulated mode");
+      });
+  }
+
+  /* ---------------- boot ---------------- */
+  renderAll();
+  logEvent("", "connect  socket=a41f  transport=websocket");
+  logEvent("redis", "SET presence:siddharth online EX 45");
+  logEvent("", "room:join  socket=a41f  room=general");
+  logEvent("pres", "presence:sync  online=4  busy=1  away=1  offline=1");
+  logEvent("redis", "SUBSCRIBE chat:events  (redis adapter)");
+
+  initBackend();
+  setTimeout(function(){ if (connected) ambientMessage(false); }, 16000);
+  setInterval(function(){ if (connected) ambientMessage(false); }, 34000);
+  setInterval(function(){ if (!liveBackend) presenceFlip(); }, 26000);
+})();
+</script>
+</body>
+</html>
